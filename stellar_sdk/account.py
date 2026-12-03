@@ -88,7 +88,7 @@ class Account:
         return ed25519_public_key_signers
 
     def __hash__(self):
-        return hash((self.account, self.sequence, self.raw_data))
+        return hash((self.account, self.sequence))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, self.__class__):

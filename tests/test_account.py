@@ -153,3 +153,9 @@ class TestAccount:
         assert account1 == account2
         assert account1 != account3
         assert account1 != account4
+
+    def test_hash_with_raw_data(self):
+        account_id = "GA7YNBW5CBTJZ3ZZOWX3ZNBKD6OE7A7IHUQVWMY62W2ZBG2SGZVOOPVH"
+        account1 = Account(account_id, 123123, raw_data={"sequence": "123123"})
+        account2 = Account(account_id, 123123)
+        assert hash(account1) == hash(account2)

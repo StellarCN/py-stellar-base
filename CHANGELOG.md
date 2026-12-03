@@ -63,6 +63,7 @@ Release History
 - `scval.to_native`, `from_vec`, `from_map` and the helpers built on them raise `ValueError` for an `SCV_VEC` or `SCV_MAP` without a body. They raised `AssertionError`.
 - `fetch_stellar_toml` and the federation lookups decode a response without a charset as UTF-8. A stellar.toml served as `text/plain`, as SEP-1 recommends, was decoded as ISO-8859-1, which garbled non-ASCII text.
 - The federation lookups raise `BadFederationResponseError` for an answer that isn't a JSON object. They raised `AttributeError` or `JSONDecodeError`.
+- `Account` objects with `raw_data`, such as those returned by `load_account`, can be hashed. Their hash included the `raw_data` dict, so it raised `TypeError`.
 
 
 ### Version 17.0.1
