@@ -47,7 +47,7 @@ dependencies = [
     "requests>=2.0.0",
     "requests-sse>=0.3",
     "stellar-strkey>=0.2.0,<0.3.0",
-    "stellar-xdr>=0.2.1,<0.3.0",
+    "stellar-xdr>=0.2.1,<0.4.0",
 ]
 
 [project.urls]
