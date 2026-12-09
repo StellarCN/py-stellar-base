@@ -31,7 +31,6 @@ Release History
 - Rename `GetEventsResponse.latest_Ledger_close_time` to `latest_ledger_close_time`.
 
 #### Fixes
-- `verify_challenge_transaction_threshold` ignores signers with zero weight. A key disabled by setting its weight to 0, such as an old master key after a key rotation, which Horizon still lists and `Account.load_ed25519_public_key_signers` returns, no longer authenticates an account whose threshold is 0. A challenge that also carries a signature from such a key is rejected as having unrecognized signatures, since SEP-10 requires every client signature to be from a signer of the account. `Ed25519PublicKeySigner`'s `weight` defaults to 0, so pass the signer's weight.
 - `StrKey.decode_ed25519_signed_payload` and `StrKey.is_valid_ed25519_signed_payload` now reject a signed payload strkey (`P...`) whose padding bytes after the payload are not zero, as SEP-23 requires. Such a key used to decode to the same signer as the valid key.
 - `ManageSellOffer` and `ManageBuyOffer` raise `ValueError` for an `offer_id` outside `0` to `2**63 - 1`, and `MuxedAccount` raises for an `account_muxed_id` above `2**64 - 1`, instead of writing the value modulo `2**64`. Operations read from XDR keep their offer ID as it is. ([#1251](https://github.com/StellarCN/py-stellar-base/issues/1251))
 - `Operation.from_xdr_amount` (and so the `amount` of operations decoded from XDR) returned amounts below 0.000001 in scientific notation, e.g. `"1E-7"` for 1 stroop. It now returns `"0.0000001"`.
@@ -65,6 +64,15 @@ Release History
 - `fetch_stellar_toml` and the federation lookups decode a response without a charset as UTF-8. A stellar.toml served as `text/plain`, as SEP-1 recommends, was decoded as ISO-8859-1, which garbled non-ASCII text.
 - The federation lookups raise `BadFederationResponseError` for an answer that isn't a JSON object. They raised `AttributeError` or `JSONDecodeError`.
 
+
+### Version 17.0.2
+
+Released on December 9, 2026
+
+**This release fixes a security issue in SEP-10 challenge verification. Servers that authenticate clients with `verify_challenge_transaction_threshold` should upgrade.**
+
+#### Fixes
+- `verify_challenge_transaction_threshold` ignores signers with zero weight. A key disabled by setting its weight to 0, such as an old master key after a key rotation, which Horizon still lists and `Account.load_ed25519_public_key_signers` returns, no longer authenticates an account whose threshold is 0. A challenge that also carries a signature from such a key is rejected as having unrecognized signatures, since SEP-10 requires every client signature to be from a signer of the account. `Ed25519PublicKeySigner`'s `weight` defaults to 0, so pass the signer's weight. ([#1310](https://github.com/StellarCN/py-stellar-base/pull/1310))
 
 ### Version 17.0.1
 
