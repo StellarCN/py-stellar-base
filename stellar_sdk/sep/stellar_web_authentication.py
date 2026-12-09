@@ -497,13 +497,18 @@ def verify_challenge_transaction_threshold(
     :param network_passphrase: The network to connect to for verifying and retrieving
         additional attributes from. (ex. ``"Public Global Stellar Network ; September 2015"``)
     :param threshold: The medThreshold on the client account.
-    :param signers: The signers of client account.
+    :param signers: The signers of client account. Signers with zero weight are ignored.
 
     :raises: :exc:`InvalidSep10ChallengeError <stellar_sdk.sep.exceptions.InvalidSep10ChallengeError>`:
         - The transaction is invalid according to :func:`stellar_sdk.sep.stellar_web_authentication.read_challenge_transaction`.
         - One or more signatures in the transaction are not identifiable as the server account or one of the signers provided in the arguments.
         - The signatures are all valid but do not meet the threshold.
     """
+    # A signer with zero weight has no authority over the account (e.g. a master
+    # key disabled by setting its weight to 0, which Horizon still lists), so its
+    # signature must not count.
+    signers = [signer for signer in signers if signer.weight > 0]
+
     signers_found = verify_challenge_transaction_signers(
         challenge_transaction,
         server_account_id,
