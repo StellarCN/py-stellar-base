@@ -3,8 +3,14 @@ Release History
 
 ### Pending
 
+### Version 17.0.2
+
+Released on December 9, 2026
+
+**This release fixes a security issue in SEP-10 challenge verification. Servers that authenticate clients with `verify_challenge_transaction_threshold` should upgrade.**
+
 #### Fixes
-- `verify_challenge_transaction_threshold` ignores signers with zero weight. A key disabled by setting its weight to 0, such as an old master key after a key rotation, which Horizon still lists and `Account.load_ed25519_public_key_signers` returns, no longer authenticates an account whose threshold is 0. A challenge that also carries a signature from such a key is rejected as having unrecognized signatures, since SEP-10 requires every client signature to be from a signer of the account. `Ed25519PublicKeySigner`'s `weight` defaults to 0, so pass the signer's weight.
+- `verify_challenge_transaction_threshold` ignores signers with zero weight. A key disabled by setting its weight to 0, such as an old master key after a key rotation, which Horizon still lists and `Account.load_ed25519_public_key_signers` returns, no longer authenticates an account whose threshold is 0. A challenge that also carries a signature from such a key is rejected as having unrecognized signatures, since SEP-10 requires every client signature to be from a signer of the account. `Ed25519PublicKeySigner`'s `weight` defaults to 0, so pass the signer's weight. ([#1310](https://github.com/StellarCN/py-stellar-base/pull/1310))
 
 ### Version 17.0.1
 
