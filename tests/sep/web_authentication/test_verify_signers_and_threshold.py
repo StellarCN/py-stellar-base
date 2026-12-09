@@ -607,6 +607,88 @@ class TestVerifySignersAndThreshold:
                 signers,
             )
 
+    @staticmethod
+    def _signed_challenge(server_kp, client_kp, *signer_kps):
+        network_passphrase = Network.PUBLIC_NETWORK_PASSPHRASE
+        challenge = build_challenge_transaction(
+            server_secret=server_kp.secret,
+            client_account_id=client_kp.public_key,
+            home_domain="example.com",
+            web_auth_domain="auth.example.com",
+            network_passphrase=network_passphrase,
+            timeout=600,
+        )
+        transaction = TransactionEnvelope.from_xdr(challenge, network_passphrase)
+        for signer_kp in signer_kps:
+            transaction.sign(signer_kp)
+        return transaction.to_xdr()
+
+    @staticmethod
+    def _verify_threshold(challenge_tx, server_kp, threshold, signers):
+        return verify_challenge_transaction_threshold(
+            challenge_tx,
+            server_kp.public_key,
+            "example.com",
+            "auth.example.com",
+            Network.PUBLIC_NETWORK_PASSPHRASE,
+            threshold,
+            signers,
+        )
+
+    def test_verify_challenge_transaction_threshold_ignores_zero_weight_signer(
+        self, frozen_web_auth
+    ):
+        server_kp = deterministic_keypair("server")
+        client_kp = deterministic_keypair("client")
+        new_signer_kp = deterministic_keypair("new-signer")
+        # The master key was disabled by setting its weight to 0; Horizon still
+        # lists it.
+        signers = [
+            Ed25519PublicKeySigner(client_kp.public_key, 0),
+            Ed25519PublicKeySigner(new_signer_kp.public_key, 1),
+        ]
+
+        signed_by_disabled_key = self._signed_challenge(server_kp, client_kp, client_kp)
+        with pytest.raises(
+            InvalidSep10ChallengeError,
+            match=r"Transaction not signed by any client signer.",
+        ):
+            self._verify_threshold(signed_by_disabled_key, server_kp, 0, signers)
+
+        signed_by_both = self._signed_challenge(
+            server_kp, client_kp, new_signer_kp, client_kp
+        )
+        with pytest.raises(
+            InvalidSep10ChallengeError,
+            match=r"Transaction has unrecognized signatures.",
+        ):
+            self._verify_threshold(signed_by_both, server_kp, 0, signers)
+
+        signed_by_new_signer = self._signed_challenge(
+            server_kp, client_kp, new_signer_kp
+        )
+        for threshold in (0, 1):
+            assert self._verify_threshold(
+                signed_by_new_signer, server_kp, threshold, signers
+            ) == [Ed25519PublicKeySigner(new_signer_kp.public_key, 1)]
+
+    def test_verify_challenge_transaction_threshold_all_signers_zero_weight(
+        self, frozen_web_auth
+    ):
+        server_kp = deterministic_keypair("server")
+        client_kp = deterministic_keypair("client")
+        signed = self._signed_challenge(server_kp, client_kp, client_kp)
+
+        # Ed25519PublicKeySigner's weight defaults to 0.
+        for signers in (
+            [Ed25519PublicKeySigner(client_kp.public_key, 0)],
+            [Ed25519PublicKeySigner(client_kp.public_key)],
+        ):
+            with pytest.raises(
+                InvalidSep10ChallengeError, match=r"No signers provided."
+            ):
+                self._verify_threshold(signed, server_kp, 0, signers)
+
     def test_verify_challenge_transaction_signed_by_client_master_key_raise_unrecognized_signatures(
         self, frozen_web_auth
     ):
