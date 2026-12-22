@@ -81,6 +81,7 @@ class TOID:
         """
         if self.operation_order == 2**12 - 1:
             self.operation_order = 0
+            self.transaction_order = 0
             self.ledger_sequence += 1
         else:
             self.operation_order += 1

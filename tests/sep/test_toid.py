@@ -102,3 +102,18 @@ class TestTOID:
         assert toid == TOID(1, 0, 0)
         toid.increment_operation_order()
         assert toid == TOID(1, 0, 1)
+
+    @pytest.mark.parametrize("transaction_order", [1, 5, 2**20 - 1])
+    def test_increment_operation_order_rollover_resets_transaction_order(
+        self, transaction_order
+    ):
+        toid = TOID(7, transaction_order, 2**12 - 1)
+        toid.increment_operation_order()
+        assert toid == TOID(8, 0, 0)
+
+    def test_increment_operation_order_after_ledger(self):
+        toid = TOID.after_ledger(7)
+        end_of_ledger = toid.to_int64()
+        toid.increment_operation_order()
+        assert toid.to_int64() == end_of_ledger + 1
+        assert toid.to_int64() <= TOID(8, 1, 1).to_int64()

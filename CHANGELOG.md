@@ -34,6 +34,7 @@ Release History
 - Equal `Price` objects, such as `Price(1, 2)` and `Price(2, 4)`, have equal hashes, so they work as dict keys and in sets.
 - Liquidity pool and claimable balance IDs are stored in lower case, as XDR decodes them, so an ID given in upper case equals itself after an XDR round trip.
 - `Keypair.from_mnemonic_phrase` and `Keypair.from_shamir_mnemonic_phrases` raise `ValueError` for an `index` outside `0` to `2**31 - 1`. A negative index used to derive a key from a non-hardened path, e.g. `-1` gave the key at `m/44'/148'/2147483647`.
+- `TOID.increment_operation_order` resets the transaction order when it moves to the next ledger. A cursor from `TOID.after_ledger` kept the previous order, so a query using it skipped transactions in the next ledger.
 
 ### Version 17.1.0
 
