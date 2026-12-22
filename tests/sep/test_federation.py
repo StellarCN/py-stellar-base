@@ -8,6 +8,7 @@ from pytest_httpserver import HTTPServer
 
 from stellar_sdk.client.aiohttp_client import AiohttpClient
 from stellar_sdk.client.requests_client import RequestsClient
+from stellar_sdk.client.response import Response
 from stellar_sdk.exceptions import ContentSizeLimitExceededError
 from stellar_sdk.sep.exceptions import (
     BadFederationResponseError,
@@ -114,6 +115,34 @@ class TestFederation:
             await resolve(
                 federation_api.resolve_stellar_address(stellar_address, use_http=True)
             )
+
+    async def test_http_federation_server_raises_without_use_http(self, federation_api):
+        client = federation_api.make_spy_client()
+        response = Response(
+            200,
+            'FEDERATION_SERVER="http://federation.example.com"',
+            {},
+            "https://example.com/.well-known/stellar.toml",
+        )
+        client.get = (
+            mock.AsyncMock(return_value=response)
+            if federation_api.resolve_account_id is resolve_account_id_async
+            else mock.Mock(return_value=response)
+        )
+        for call in (
+            lambda: federation_api.resolve_stellar_address(
+                "bob*example.com", client=client
+            ),
+            lambda: federation_api.resolve_account_id(
+                ACCOUNT_ID, domain="example.com", client=client
+            ),
+        ):
+            client.get.reset_mock()
+            with pytest.raises(
+                FederationServerNotFoundError, match="must use https://: http://"
+            ):
+                await resolve(call())
+            client.get.assert_called_once()
 
     async def test_resolve_by_stellar_address_with_federation_url(
         self, federation_api, httpserver

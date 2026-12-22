@@ -63,6 +63,7 @@ Release History
 - `scval.to_native`, `from_vec`, `from_map` and the helpers built on them raise `ValueError` for an `SCV_VEC` or `SCV_MAP` without a body. They raised `AssertionError`.
 - `fetch_stellar_toml` and the federation lookups decode a response without a charset as UTF-8. A stellar.toml served as `text/plain`, as SEP-1 recommends, was decoded as ISO-8859-1, which garbled non-ASCII text.
 - The federation lookups raise `BadFederationResponseError` for an answer that isn't a JSON object. They raised `AttributeError` or `JSONDecodeError`.
+- The federation lookups raise `FederationServerNotFoundError` when a stellar.toml names a `FEDERATION_SERVER` that isn't `https://`, unless `use_http=True`. They used to query it over plain HTTP. A `federation_url` passed by the caller is used as it is.
 
 
 ### Version 17.0.2
