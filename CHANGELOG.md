@@ -41,7 +41,7 @@ Release History
 - `ClaimPredicate.from_xdr_object` raises `ValueError` for a NOT predicate without the predicate it negates, and for an AND or OR predicate without exactly two predicates, which the network rejects. It used to raise `AssertionError` and `IndexError`.
 - `Server.data()` and `ServerAsync.data()` keep the path of a Horizon URL such as `https://example.org/horizon`, as the other endpoints do, instead of requesting the data from the root of the host.
 - A stream that fails before its first message raises `StreamClientError`, whose `current_cursor` is the cursor it started from or `None`, instead of `KeyError: 'cursor'`.
-- Horizon errors whose `extras` is `null` no longer raise `AttributeError`.
+- Horizon errors whose `extras` is `null`, or whose body is JSON but not an object, no longer raise `AttributeError`.
 - Equal `Price` objects, such as `Price(1, 2)` and `Price(2, 4)`, have equal hashes, so they work as dict keys and in sets.
 - `SorobanServer.get_events` reads an event without topics, whose `topic` stellar-rpc leaves out, as `topic == []`. It used to fail with a validation error for the whole page.
 - `Asset.from_xdr_object` and `AllowTrust.from_xdr_object` raise `AssetCodeInvalidError` for an ALPHANUM12 asset code shorter than 5 characters, which the network rejects, instead of reading it as an ALPHANUM4 code. Encoding such a transaction again used to change it.

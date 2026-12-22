@@ -65,9 +65,10 @@ class TestStellarToml:
     @pytest.mark.parametrize(
         ("status", "error"), [(403, BadRequestError), (500, BadResponseError)]
     )
-    async def test_http_error_raises(self, fetch_toml, httpserver, status, error):
+    @pytest.mark.parametrize("body", [TOML_CONTENT, "null"])
+    async def test_http_error_raises(self, fetch_toml, httpserver, status, error, body):
         httpserver.expect_request("/.well-known/stellar.toml").respond_with_data(
-            TOML_CONTENT, status=status
+            body, status=status
         )
         with pytest.raises(error) as raised:
             await resolve(fetch_toml(_local_domain(httpserver), use_http=True))

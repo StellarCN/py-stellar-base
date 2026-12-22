@@ -100,7 +100,9 @@ class BaseHorizonError(BaseRequestError):
 
         message = {}
         with contextlib.suppress(JSONDecodeError):
-            message = response.json()
+            body = response.json()
+            if isinstance(body, dict):
+                message = body
         self.type: str | None = message.get("type")
         self.title: str | None = message.get("title")
         self.detail: str | None = message.get("detail")
