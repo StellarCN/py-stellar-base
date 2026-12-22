@@ -1,7 +1,10 @@
+import asyncio
+import threading
 from unittest.mock import patch
 
 import aiohttp
 import pytest
+from werkzeug import Request, Response
 
 from stellar_sdk.client.aiohttp_client import USER_AGENT, AiohttpClient
 from stellar_sdk.exceptions import (
@@ -122,6 +125,35 @@ class TestAiohttpClient:
             resp = await client.get(httpserver.url_for("/data"))
             assert resp.status_code == 200
             assert resp.text == content
+
+    async def test_stream_http_error_keeps_the_cursor(self, httpserver):
+        httpserver.expect_ordered_request("/stream").respond_with_data(
+            'retry: 1\nid: 101\ndata: {"id": 1}\n\n', content_type="text/event-stream"
+        )
+        httpserver.expect_ordered_request("/stream").respond_with_data(status=503)
+        async with AiohttpClient() as client:
+            stream = client.stream(httpserver.url_for("/stream"))
+            assert await anext(stream) == {"id": 1}
+            with pytest.raises(StreamClientError) as raised:
+                await anext(stream)
+        assert raised.value.current_cursor == "101"
+
+    @pytest.mark.parametrize("method", ["get", "post"])
+    async def test_timeout_raises_connection_error(self, httpserver, method):
+        released = threading.Event()
+
+        def wait(_: Request) -> Response:
+            released.wait(5)
+            return Response()
+
+        httpserver.expect_request("/slow").respond_with_handler(wait)
+        async with AiohttpClient(request_timeout=0.05, post_timeout=0.05) as client:
+            try:
+                with pytest.raises(ConnectionError) as raised:
+                    await getattr(client, method)(httpserver.url_for("/slow"))
+            finally:
+                released.set()
+        assert isinstance(raised.value.__cause__, asyncio.TimeoutError)
 
     async def test_get_with_max_content_size_network_error_wraps_in_connection_error(
         self,

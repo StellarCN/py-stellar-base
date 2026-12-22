@@ -1,5 +1,6 @@
 # pyright: reportPossiblyUnboundVariable=false
 import asyncio
+import builtins
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -149,7 +150,10 @@ class AiohttpClient(BaseAsyncClient):
                 headers=dict(response.headers),
                 url=str(response.url),
             )
-        except aiohttp.ClientError as e:  # TODO: need more research
+        except (
+            aiohttp.ClientError,
+            asyncio.TimeoutError,
+        ) as e:  # TODO: need more research
             raise ConnectionError(e) from e
 
     async def _read_with_limit(
@@ -201,7 +205,7 @@ class AiohttpClient(BaseAsyncClient):
                 headers=dict(response.headers),
                 url=str(response.url),
             )
-        except aiohttp.ClientError as e:
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             raise ConnectionError(e) from e
 
     async def stream(
@@ -263,7 +267,8 @@ class AiohttpClient(BaseAsyncClient):
                         except json.JSONDecodeError:
                             # Content was not json-decodable
                             pass
-            except aiohttp.ClientError as e:
+            # EventSource raises the builtin ConnectionError for an HTTP error.
+            except (aiohttp.ClientError, builtins.ConnectionError) as e:
                 raise StreamClientError(
                     query_params.get("cursor"), "Failed to get stream message."
                 ) from e
