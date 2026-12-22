@@ -39,6 +39,7 @@ def fetch_stellar_toml(
     domain).
 
     :param domain: The domain the .toml file is hosted at, with an optional port.
+        A slash at its end is ignored.
     :param use_http: Specifies whether the request should go over plain HTTP vs HTTPS.
         Note it is recommended that you **always** use HTTPS.
     :param client: Http Client used to send the request.
@@ -70,6 +71,7 @@ async def fetch_stellar_toml_async(
     domain).
 
     :param domain: The domain the .toml file is hosted at, with an optional port.
+        A slash at its end is ignored.
     :param use_http: Specifies whether the request should go over plain HTTP vs HTTPS.
         Note it is recommended that you **always** use HTTPS.
     :param client: Http client used to send the request.
@@ -101,8 +103,9 @@ def _handle_raw_response(raw_resp: Response) -> MutableMapping[str, Any]:
 
 def _is_valid_domain(domain: str) -> bool:
     # These characters would end the host in the URL, or make what is before them
-    # its user info, and so send the request to another host or path.
-    return re.fullmatch(r"[^\s/?#@\\]+", domain) is not None
+    # its user info, and so send the request to another host or path. A slash at the
+    # end does neither, and such a domain has always reached the right host.
+    return re.fullmatch(r"[^\s/?#@\\]+/*", domain) is not None
 
 
 def _build_request_url(domain: str, use_http: bool = False) -> str:
@@ -112,5 +115,5 @@ def _build_request_url(domain: str, use_http: bool = False) -> str:
     protocol = "https://"
     if use_http:
         protocol = "http://"
-    url = protocol + domain + toml_link
+    url = protocol + domain.rstrip("/") + toml_link
     return url
