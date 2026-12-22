@@ -312,6 +312,85 @@ class TestVerifySignersAndThreshold:
                 signers,
             )
 
+    @pytest.mark.parametrize("duplicated", [False, True])
+    def test_verify_challenge_transaction_signers_ignores_server_signer(
+        self, frozen_web_auth, duplicated
+    ):
+        server_kp = deterministic_keypair("server")
+        client_kp = deterministic_keypair("client-a")
+        network_passphrase = Network.PUBLIC_NETWORK_PASSPHRASE
+        challenge = build_challenge_transaction(
+            server_secret=server_kp.secret,
+            client_account_id=client_kp.public_key,
+            home_domain="example.com",
+            web_auth_domain="auth.example.com",
+            network_passphrase=network_passphrase,
+        )
+        transaction = TransactionEnvelope.from_xdr(challenge, network_passphrase)
+        transaction.sign(client_kp)
+        if duplicated:
+            transaction.signatures.append(transaction.signatures[0])
+        client_signer = Ed25519PublicKeySigner(client_kp.public_key, 1)
+
+        def verify():
+            return verify_challenge_transaction_signers(
+                transaction.to_xdr(),
+                server_kp.public_key,
+                "example.com",
+                "auth.example.com",
+                network_passphrase,
+                [client_signer, Ed25519PublicKeySigner(server_kp.public_key, 1)],
+            )
+
+        if duplicated:
+            with pytest.raises(
+                InvalidSep10ChallengeError, match="unrecognized signatures"
+            ):
+                verify()
+        else:
+            assert verify() == [client_signer]
+
+    @pytest.mark.parametrize("client_domain", [False, True])
+    def test_verify_challenge_transaction_signers_counts_a_key_once(
+        self, frozen_web_auth, client_domain
+    ):
+        server_kp = deterministic_keypair("server")
+        client_kp = deterministic_keypair("client-a")
+        domain_kp = deterministic_keypair("client-domain")
+        network_passphrase = Network.PUBLIC_NETWORK_PASSPHRASE
+        challenge = build_challenge_transaction(
+            server_secret=server_kp.secret,
+            client_account_id=client_kp.public_key,
+            home_domain="example.com",
+            web_auth_domain="auth.example.com",
+            network_passphrase=network_passphrase,
+            client_domain="client.example.com" if client_domain else None,
+            client_signing_key=domain_kp.public_key if client_domain else None,
+        )
+        transaction = TransactionEnvelope.from_xdr(challenge, network_passphrase)
+        transaction.sign(client_kp)
+        if client_domain:
+            transaction.sign(domain_kp)
+        # The key is listed twice: by the caller, or as the client domain's key too.
+        repeated = domain_kp if client_domain else client_kp
+        client_signer = Ed25519PublicKeySigner(client_kp.public_key, 1)
+        signers = [client_signer, Ed25519PublicKeySigner(repeated.public_key, 1)]
+
+        def verify():
+            return verify_challenge_transaction_signers(
+                transaction.to_xdr(),
+                server_kp.public_key,
+                "example.com",
+                "auth.example.com",
+                network_passphrase,
+                signers,
+            )
+
+        assert verify() == [client_signer]
+        transaction.signatures.append(transaction.signatures[-1])
+        with pytest.raises(InvalidSep10ChallengeError, match="unrecognized signatures"):
+            verify()
+
     def test_verify_challenge_transaction_signers_accepts_client_domain_operation(
         self, frozen_web_auth
     ):
