@@ -7,9 +7,8 @@ from ..base_soroban_server import ResourceLeeway
 from ..client.base_async_client import BaseAsyncClient
 from ..soroban_rpc import AuthMode
 from ..transaction_builder import TransactionBuilder
+from .assembled_transaction import NULL_ACCOUNT
 from .assembled_transaction_async import AssembledTransactionAsync
-
-NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
 
 __all__ = ["ContractClientAsync"]
 
