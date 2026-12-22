@@ -3,6 +3,63 @@ Release History
 
 ### Pending
 
+#### Security
+- The federation lookups raise `FederationServerNotFoundError` for a stellar.toml whose `FEDERATION_SERVER` isn't `https://`, unless `use_http=True`. They used to query it over plain HTTP. ([#1314](https://github.com/StellarCN/py-stellar-base/pull/1314))
+- `fetch_stellar_toml` raises `ValueError`, and `resolve_stellar_address` raises `InvalidFederationAddress`, for a domain that isn't a host with an optional port and an optional slash at the end. A domain such as `example.com@127.0.0.1/path?` used to change the host and the path of the request. Reported by mamba666uyee (Nuryudi). ([#1314](https://github.com/StellarCN/py-stellar-base/pull/1314), [#1321](https://github.com/StellarCN/py-stellar-base/pull/1321))
+
+#### Behaviour changes
+- `AiohttpClient`, and so `ServerAsync` and `SorobanServerAsync`, raises the SDK's `ConnectionError` for a request that times out, and `StreamClientError` for a stream that gets an HTTP error such as 503. It used to raise `asyncio.TimeoutError` and the builtin `ConnectionError`. ([#1316](https://github.com/StellarCN/py-stellar-base/pull/1316))
+- An amount or price that isn't a number, such as `"abc"`, raises `ValueError`. It used to raise `decimal.InvalidOperation`. ([#1288](https://github.com/StellarCN/py-stellar-base/pull/1288))
+- `build_challenge_transaction` keeps `memo=0`. It used to build the challenge without a memo. ([#1271](https://github.com/StellarCN/py-stellar-base/pull/1271))
+- `scval.to_native` raises `ValueError` when two keys of an `SCV_MAP` convert to equal Python keys, such as the string `"1"` and the symbol `"1"`. It used to drop all but the last of them without an error. Use `scval.from_map`, whose keys are `SCVal` objects, to read such a map. ([#1252](https://github.com/StellarCN/py-stellar-base/pull/1252))
+- `fetch_stellar_toml`, and the federation lookups that use it, raise the new `BadStellarTomlResponseError` when the server answers with an HTTP error other than 404. They used to read the error page as the stellar.toml. ([#1317](https://github.com/StellarCN/py-stellar-base/pull/1317))
+- `AssembledTransaction[Async].submit()` sends a new transaction after another `simulate()`. It used to send nothing and return the result of the first one. To keep waiting after `TransactionStillPendingError`, call `submit()` again without `simulate()`, or the contract runs twice if the first transaction succeeds later. ([#1315](https://github.com/StellarCN/py-stellar-base/pull/1315))
+- `AssembledTransaction[Async].submit()` waits for the result of a `DUPLICATE` response, as for `PENDING`. It used to raise `SendTransactionFailedError`. ([#1315](https://github.com/StellarCN/py-stellar-base/pull/1315))
+
+#### Fixes
+
+**SEP-10 web authentication**
+- `verify_challenge_transaction_signers` rejects a challenge that carries a signature twice when its key is listed twice among the signers, or is also the server's or the client domain's key. The extra signature used to be accepted, though it never counted towards the client's signers or weight. ([#1318](https://github.com/StellarCN/py-stellar-base/pull/1318))
+- `read_challenge_transaction` raises `InvalidSep10ChallengeError` for a challenge that isn't valid base64 XDR, or whose nonce isn't base64. It used to raise `binascii.Error` or `EOFError`. ([#1297](https://github.com/StellarCN/py-stellar-base/pull/1297))
+- `read_challenge_transaction` rejects a memo when the client account is muxed with ID `0`, as it does for other muxed accounts. ([#1271](https://github.com/StellarCN/py-stellar-base/pull/1271))
+
+**Amounts and prices**
+- Amounts and prices no longer depend on the caller's `decimal` context. They used to be rounded without an error at a precision below 19: at 9, `1234.5678901` became `1234.56789`. ([#1288](https://github.com/StellarCN/py-stellar-base/pull/1288))
+- An amount with more than 28 digits raises `ValueError`. It used to be rounded. ([#1290](https://github.com/StellarCN/py-stellar-base/pull/1290))
+- A whole `Decimal` amount with an exponent, such as `Decimal("1E+8")`, is accepted. It used to be rejected as having more than 7 decimal places. ([#1292](https://github.com/StellarCN/py-stellar-base/pull/1292))
+- Small amounts are written without scientific notation, as `0.0000001` instead of `1E-7`, by `Operation.from_xdr_amount`, `PayStellarUri` and the `strict_receive_paths` and `strict_send_paths` queries. ([#1255](https://github.com/StellarCN/py-stellar-base/pull/1255), [#1287](https://github.com/StellarCN/py-stellar-base/pull/1287), [#1292](https://github.com/StellarCN/py-stellar-base/pull/1292))
+
+**Transactions and operations**
+- `ManageSellOffer` and `ManageBuyOffer` raise `ValueError` for an `offer_id` outside `0` to `2**63 - 1`, and `MuxedAccount` for an `account_muxed_id` above `2**64 - 1`. The value used to be written modulo `2**64`. ([#1253](https://github.com/StellarCN/py-stellar-base/pull/1253))
+- Adding an extra signer to a `TransactionBuilder` no longer changes the transactions it has already built. ([#1273](https://github.com/StellarCN/py-stellar-base/pull/1273))
+- `Asset.from_xdr_object` and `AllowTrust.from_xdr_object` raise `AssetCodeInvalidError` for an ALPHANUM12 asset code shorter than 5 characters, which the network rejects. It used to be read as an ALPHANUM4 code, which changed the transaction when it was encoded again. ([#1275](https://github.com/StellarCN/py-stellar-base/pull/1275))
+- An asset code or a liquidity pool ID that ends with a newline is rejected. `Asset("USD\n", issuer)` used to write the newline to the XDR. ([#1289](https://github.com/StellarCN/py-stellar-base/pull/1289))
+- A liquidity pool ID or claimable balance ID with non-hexadecimal characters is rejected when the object is created. It used to fail later, when it was encoded. ([#1272](https://github.com/StellarCN/py-stellar-base/pull/1272))
+- `StrKey.decode_ed25519_signed_payload` and `StrKey.is_valid_ed25519_signed_payload` reject a signed payload strkey (`P...`) with non-zero padding, as SEP-23 requires. It used to decode to the same signer as the valid key. ([#1261](https://github.com/StellarCN/py-stellar-base/pull/1261))
+- `ClaimPredicate.from_xdr_object` raises `ValueError` for a NOT predicate without a predicate, and for an AND or OR predicate without exactly two. It used to raise `AssertionError` or `IndexError`. ([#1276](https://github.com/StellarCN/py-stellar-base/pull/1276))
+- `HashMemo` and `ReturnHashMemo` raise `MemoInvalidException` for a string that isn't hex, as documented. They used to raise a plain `ValueError`. ([#1300](https://github.com/StellarCN/py-stellar-base/pull/1300))
+- `TransactionBuilder.build_fee_bump_transaction` raises `ValueError` for an inner transaction without operations. It used to raise `ZeroDivisionError`. ([#1301](https://github.com/StellarCN/py-stellar-base/pull/1301))
+
+**Soroban**
+- `AssembledTransaction[Async].submit()` sends the transaction again when the last attempt wasn't accepted, for example with `TRY_AGAIN_LATER`. It used to wait, until the timeout, for a transaction the network never had. ([#1315](https://github.com/StellarCN/py-stellar-base/pull/1315))
+- `AssembledTransaction[Async].prepare()` gives the transaction the next sequence number after an automatic restore, which uses the current one. The network used to reject the transaction with `txBAD_SEQ`. ([#1315](https://github.com/StellarCN/py-stellar-base/pull/1315))
+- `ContractClient[Async].invoke()` without a `source` no longer loads the placeholder source account. It used to fail with `AccountNotFoundException` on a network without that account, such as a new local one. ([#1319](https://github.com/StellarCN/py-stellar-base/pull/1319))
+- `SorobanServer[Async].get_events` reads an event without topics as `topic == []`. It used to fail with a validation error for the whole page. ([#1285](https://github.com/StellarCN/py-stellar-base/pull/1285))
+- `scval.from_map` and `scval.from_struct` raise `ValueError` for a map that has the same key twice. They used to keep the last entry. ([#1252](https://github.com/StellarCN/py-stellar-base/pull/1252))
+- `scval.to_native`, `from_vec`, `from_map` and the helpers built on them raise `ValueError` for an `SCV_VEC` or `SCV_MAP` without a body. They used to raise `AssertionError`. ([#1302](https://github.com/StellarCN/py-stellar-base/pull/1302))
+
+**Horizon and HTTP clients**
+- A stream that fails before its first message raises `StreamClientError`, whose `current_cursor` is the cursor it started from, or `None`. It used to raise `KeyError`. ([#1281](https://github.com/StellarCN/py-stellar-base/pull/1281))
+- `RequestsClient` sends stream requests through its `stream_session`, so the session's headers, proxies and adapters apply. It used to send them through a new default session. ([#1299](https://github.com/StellarCN/py-stellar-base/pull/1299))
+- `ServerAsync.offers().stream()` streams offers. It used to raise `NotImplementedError`. ([#1298](https://github.com/StellarCN/py-stellar-base/pull/1298))
+- `Server[Async].data()` keeps the path of a Horizon URL such as `https://example.org/horizon`. It used to request the data from the root of the host. ([#1280](https://github.com/StellarCN/py-stellar-base/pull/1280))
+- The SEP-29 memo check of `submit_transaction` skips muxed (`M...`) destinations, as SEP-29 says. It used to check their base account and refuse the payment. ([#1296](https://github.com/StellarCN/py-stellar-base/pull/1296))
+- A Horizon error whose `extras` is `null` raises the matching SDK exception. It used to raise `AttributeError`. ([#1281](https://github.com/StellarCN/py-stellar-base/pull/1281))
+
+**stellar.toml and federation**
+- `fetch_stellar_toml` and the federation lookups decode a response without a charset as UTF-8. A stellar.toml served as `text/plain`, as SEP-1 recommends, used to be decoded as ISO-8859-1. ([#1303](https://github.com/StellarCN/py-stellar-base/pull/1303))
+- The federation lookups raise `BadFederationResponseError` for an answer that isn't a JSON object. They used to raise `AttributeError` or `JSONDecodeError`. ([#1304](https://github.com/StellarCN/py-stellar-base/pull/1304))
+
 ### Version 17.0.2
 
 Released on December 9, 2026
