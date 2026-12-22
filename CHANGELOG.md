@@ -3,6 +3,12 @@ Release History
 
 ### Pending
 
+### Version 17.1.0
+
+Released on December 22, 2026
+
+**This release fixes two security issues in the federation lookups and `fetch_stellar_toml`. Services that resolve Stellar addresses or domains they don't control should upgrade.**
+
 #### Security
 - The federation lookups raise `FederationServerNotFoundError` for a stellar.toml whose `FEDERATION_SERVER` isn't `https://`, unless `use_http=True`. They used to query it over plain HTTP. ([#1314](https://github.com/StellarCN/py-stellar-base/pull/1314))
 - `fetch_stellar_toml` raises `ValueError`, and `resolve_stellar_address` raises `InvalidFederationAddress`, for a domain that isn't a host with an optional port and an optional slash at the end. A domain such as `example.com@127.0.0.1/path?` used to change the host and the path of the request. Reported by mamba666uyee (Nuryudi). ([#1314](https://github.com/StellarCN/py-stellar-base/pull/1314), [#1321](https://github.com/StellarCN/py-stellar-base/pull/1321))
