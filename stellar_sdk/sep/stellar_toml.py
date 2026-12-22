@@ -8,6 +8,7 @@ Updated: 2019-06-12
 Version: 2.1.0
 """
 
+import re
 import sys
 from collections.abc import MutableMapping
 from typing import Any
@@ -42,11 +43,12 @@ def fetch_stellar_toml(
     Stellar's federation protocol for a given Stellar Anchor (specified by a
     domain).
 
-    :param domain: The domain the .toml file is hosted at.
+    :param domain: The domain the .toml file is hosted at, with an optional port.
     :param use_http: Specifies whether the request should go over plain HTTP vs HTTPS.
         Note it is recommended that you **always** use HTTPS.
     :param client: Http Client used to send the request.
     :return: The stellar.toml file as an object via :func:`toml.loads`.
+    :raises: :exc:`ValueError`: if ``domain`` contains anything but a host and a port, such as a path.
     :raises: :exc:`StellarTomlNotFoundError <stellar_sdk.sep.exceptions.StellarTomlNotFoundError>`:
         if the Stellar toml file could not be found.
     :raises: :exc:`ContentSizeLimitExceededError <stellar_sdk.exceptions.ContentSizeLimitExceededError>`:
@@ -70,11 +72,12 @@ async def fetch_stellar_toml_async(
     Stellar's federation protocol for a given Stellar Anchor (specified by a
     domain).
 
-    :param domain: The domain the .toml file is hosted at.
+    :param domain: The domain the .toml file is hosted at, with an optional port.
     :param use_http: Specifies whether the request should go over plain HTTP vs HTTPS.
         Note it is recommended that you **always** use HTTPS.
     :param client: Http client used to send the request.
     :return: The stellar.toml file as a dict object.
+    :raises: :exc:`ValueError`: if ``domain`` contains anything but a host and a port, such as a path.
     :raises: :exc:`StellarTomlNotFoundError <stellar_sdk.sep.exceptions.StellarTomlNotFoundError>`:
         if the Stellar toml file could not be found.
     :raises: :exc:`ContentSizeLimitExceededError <stellar_sdk.exceptions.ContentSizeLimitExceededError>`:
@@ -95,7 +98,15 @@ def _handle_raw_response(raw_resp: Response) -> MutableMapping[str, Any]:
     return toml_loads(resp)
 
 
+def _is_valid_domain(domain: str) -> bool:
+    # These characters would end the host in the URL, or make what is before them
+    # its user info, and so send the request to another host or path.
+    return re.fullmatch(r"[^\s/?#@\\]+", domain) is not None
+
+
 def _build_request_url(domain: str, use_http: bool = False) -> str:
+    if not _is_valid_domain(domain):
+        raise ValueError(f"Invalid domain: {domain!r}")
     toml_link = "/.well-known/stellar.toml"
     protocol = "https://"
     if use_http:
