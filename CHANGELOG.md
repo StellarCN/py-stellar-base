@@ -57,6 +57,7 @@ Release History
 - The SEP-29 memo check of `submit_transaction` skips muxed (`M...`) destinations, as SEP-29 says. It checked their base account and refused the payment.
 - `read_challenge_transaction` raises `InvalidSep10ChallengeError` for a challenge that isn't valid base64 XDR, and for a nonce that isn't base64. It raised `XdrDecodeError` and `binascii.Error`.
 - `ServerAsync.offers().stream()` streams offers, as `Server.offers().stream()` does. It raised `NotImplementedError`.
+- `AiohttpClient` raises `ConnectionError` from `stellar_sdk.exceptions` for a request that times out, and `StreamClientError` with the current cursor for a stream that gets an HTTP error such as 503, as `RequestsClient` does. It raised the builtin `TimeoutError` and `ConnectionError`.
 - `RequestsClient` sends stream requests through its `stream_session`, so the session's headers, proxies and adapters apply to them. It used a new default session.
 - `HashMemo` and `ReturnHashMemo` raise `MemoInvalidException` for a string that isn't hex, as documented. It raised a plain `ValueError`.
 - `TransactionBuilder.build_fee_bump_transaction` raises `ValueError` for an inner transaction without operations. It raised `ZeroDivisionError`.
