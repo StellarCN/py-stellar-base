@@ -17,6 +17,17 @@ SIGNING_KEY="GDSDOGLZALK6V6DUTHNTACGTR3GI3OSVXK6OQCHDLSAGWXQRUBQVI2KM"
 NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
 """
 
+INVALID_DOMAINS = [
+    "",
+    "example.com/path",
+    "example.com?x=",
+    "example.com#",
+    "example.com@127.0.0.1",
+    "example.com\\@127.0.0.1",
+    "example.com\n",
+    "example .com",
+]
+
 
 @pytest.fixture(params=["sync", "async"])
 async def fetch_toml(
@@ -54,6 +65,19 @@ class TestStellarToml:
         )
         with pytest.raises(ContentSizeLimitExceededError):
             await resolve(fetch_toml(_local_domain(httpserver), use_http=True))
+
+    @pytest.mark.parametrize("domain", INVALID_DOMAINS)
+    async def test_invalid_domain_raises(self, fetch_toml, domain):
+        with pytest.raises(ValueError, match="Invalid domain"):
+            await resolve(fetch_toml(domain))
+
+    @pytest.mark.parametrize(
+        "domain", ["localhost:8000", "127.0.0.1", "[::1]:8000", "bücher.example"]
+    )
+    def test_build_request_url_keeps_valid_domain(self, domain):
+        assert (
+            _build_request_url(domain) == f"https://{domain}/.well-known/stellar.toml"
+        )
 
     def test_build_request_url(self):
         assert (
