@@ -889,3 +889,27 @@ async def test_submit_sends_a_transaction_simulated_after_a_submit(assemble):
         assembled.sign(force=True)
         assert await resolve(assembled.submit()) == sequence
     assert server.sent == [41, 42]
+
+
+async def test_prepare_uses_the_next_sequence_number_after_a_restore(assemble):
+    key = stellar_xdr.LedgerKey.ContractCode(
+        stellar_xdr.LedgerKeyContractCode(bytes(32))
+    )
+    data = SorobanDataBuilder().set_read_write([key]).build().to_xdr_base64()
+    preamble = SimpleNamespace(transaction_data=data, min_resource_fee=100)
+    server = _LedgerServer(restore_preambles=[None, preamble])
+    simulate_transaction = server.simulate_transaction
+
+    def simulate_write(*args, **kwargs):
+        simulation = simulate_transaction(*args, **kwargs)
+        simulation.transaction_data = data
+        return simulation
+
+    server.simulate_transaction = simulate_write  # type: ignore[method-assign]
+    assembled = assemble(server)
+    await resolve(assembled.simulate())
+    await resolve(assembled.prepare())
+    assembled.sign()
+
+    assert await resolve(assembled.submit()) == 42
+    assert server.sent == [41, 42]

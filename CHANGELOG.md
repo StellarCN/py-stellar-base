@@ -66,6 +66,7 @@ Release History
 - The federation lookups raise `FederationServerNotFoundError` when a stellar.toml names a `FEDERATION_SERVER` that isn't `https://`, unless `use_http=True`. They used to query it over plain HTTP. A `federation_url` passed by the caller is used as it is.
 - `fetch_stellar_toml` raises `ValueError` for a domain that isn't a host with an optional port, and `resolve_stellar_address` raises `InvalidFederationAddress` for an address with such a domain. A domain such as `example.com@127.0.0.1/path?` used to change the host and the path of the request. Reported by mamba666uyee (Nuryudi).
 - `AssembledTransaction.submit()` sends the transaction again when the previous attempt wasn't accepted, for example with `TRY_AGAIN_LATER`, and sends the new transaction after another `simulate()`. It used to poll the previous transaction instead, so a second invocation was never sent and returned the result of the first. A `DUPLICATE` response is polled like `PENDING` instead of raising. `AssembledTransactionAsync` is fixed too.
+- `AssembledTransaction.prepare()` and `AssembledTransactionAsync.prepare()` give the transaction a new sequence number after an automatic restore, which uses the previous one. The network rejected it with `txBAD_SEQ`.
 
 
 ### Version 17.0.2

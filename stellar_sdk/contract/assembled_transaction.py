@@ -208,6 +208,10 @@ class AssembledTransaction(Generic[T]):
                 raise RestorationFailureError(
                     "Failed to restore contract data.", self
                 ) from e
+            # The restore used the sequence number of the built transaction.
+            self.built_transaction.transaction.sequence = (
+                self.transaction_builder.source_account.sequence + 1
+            )
             return self.prepare(restore)
 
         if self.simulation.error is not None:
