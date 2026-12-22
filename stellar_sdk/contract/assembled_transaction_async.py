@@ -33,7 +33,7 @@ from ..soroban_rpc import (
 from ..transaction_builder import TransactionBuilder
 from ..transaction_envelope import TransactionEnvelope
 from ..xdr import TransactionMeta
-from .assembled_transaction import _ACCEPTED_STATUSES
+from .assembled_transaction import _ACCEPTED_STATUSES, NULL_ACCOUNT
 from .exceptions import *
 
 T = TypeVar("T")
@@ -117,10 +117,13 @@ class AssembledTransactionAsync(Generic[T]):
         self._simulation_result = None
         self._simulation_transaction_data = None
 
-        source = await self.server.load_account(
-            self.transaction_builder.source_account.account.account_id
-        )
-        self.transaction_builder.source_account.sequence = source.sequence
+        source_account = self.transaction_builder.source_account
+        account_id = source_account.account.account_id
+        # The placeholder may not exist on the network, and a simulation doesn't need it to.
+        if account_id != NULL_ACCOUNT:
+            source_account.sequence = (
+                await self.server.load_account(account_id)
+            ).sequence
 
         built_tx = self.transaction_builder.build()
         self.simulation = await self.server.simulate_transaction(

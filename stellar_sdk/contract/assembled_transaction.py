@@ -33,6 +33,9 @@ T = TypeVar("T")
 
 __all__ = ["AssembledTransaction"]
 
+# The source account of a call that is only simulated.
+NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+
 
 # The network has the transaction, so its result can be polled.
 _ACCEPTED_STATUSES = (SendTransactionStatus.PENDING, SendTransactionStatus.DUPLICATE)
@@ -114,10 +117,11 @@ class AssembledTransaction(Generic[T]):
         self._simulation_result = None
         self._simulation_transaction_data = None
 
-        source = self.server.load_account(
-            self.transaction_builder.source_account.account.account_id
-        )
-        self.transaction_builder.source_account.sequence = source.sequence
+        source_account = self.transaction_builder.source_account
+        account_id = source_account.account.account_id
+        # The placeholder may not exist on the network, and a simulation doesn't need it to.
+        if account_id != NULL_ACCOUNT:
+            source_account.sequence = self.server.load_account(account_id).sequence
 
         built_tx = self.transaction_builder.build()
         self.simulation = self.server.simulate_transaction(

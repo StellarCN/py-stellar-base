@@ -21,6 +21,8 @@ from stellar_sdk.auth import (
 from stellar_sdk.contract import (
     AssembledTransaction,
     AssembledTransactionAsync,
+    ContractClient,
+    ContractClientAsync,
 )
 from stellar_sdk.contract import assembled_transaction as assembled_transaction_module
 from stellar_sdk.contract import (
@@ -32,6 +34,7 @@ from stellar_sdk.contract.exceptions import (
     SendTransactionFailedError,
     TransactionStillPendingError,
 )
+from stellar_sdk.exceptions import AccountNotFoundException
 from stellar_sdk.operation import InvokeHostFunction
 from stellar_sdk.soroban_rpc import (
     GetTransactionStatus,
@@ -955,3 +958,40 @@ async def test_prepare_uses_the_next_sequence_number_after_a_restore(assemble):
 
     assert await resolve(assembled.submit()) == 42
     assert server.sent == [41, 42]
+
+
+class _NoAccountServer(_FakeSorobanServer):
+    def load_account(self, account_id):
+        raise AccountNotFoundException(account_id)
+
+
+class _NoAccountServerAsync(_FakeSorobanServerAsync):
+    async def load_account(self, account_id):
+        raise AccountNotFoundException(account_id)
+
+
+def test_invoke_without_a_source_does_not_load_the_placeholder_account():
+    client = ContractClient(
+        "CDCYWK73YTYFJZZSJ5V7EDFNHYBG4QN3VUNG2IGD27KJDDPNCZKBCBXK",
+        "https://example.invalid",
+        Network.TESTNET_NETWORK_PASSPHRASE,
+    )
+    client.server = cast(Any, _NoAccountServer())
+
+    assert client.invoke("version").result() == scval.to_uint32(1)
+    with pytest.raises(AccountNotFoundException):
+        client.invoke("version", source=Keypair.random().public_key)
+
+
+async def test_async_invoke_without_a_source_does_not_load_the_placeholder_account():
+    client = ContractClientAsync(
+        "CDCYWK73YTYFJZZSJ5V7EDFNHYBG4QN3VUNG2IGD27KJDDPNCZKBCBXK",
+        "https://example.invalid",
+        Network.TESTNET_NETWORK_PASSPHRASE,
+    )
+    client.server = cast(Any, _NoAccountServerAsync())
+
+    assembled = await client.invoke("version")
+    assert assembled.result() == scval.to_uint32(1)
+    with pytest.raises(AccountNotFoundException):
+        await client.invoke("version", source=Keypair.random().public_key)
