@@ -8,9 +8,7 @@ from ..client.base_sync_client import BaseSyncClient
 from ..soroban_rpc import AuthMode
 from ..soroban_server import SorobanServer
 from ..transaction_builder import TransactionBuilder
-from .assembled_transaction import AssembledTransaction
-
-NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+from .assembled_transaction import NULL_ACCOUNT, AssembledTransaction
 
 __all__ = ["ContractClient"]
 
