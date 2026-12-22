@@ -21,7 +21,11 @@ from .exceptions import (
     FederationServerNotFoundError,
     InvalidFederationAddress,
 )
-from .stellar_toml import fetch_stellar_toml, fetch_stellar_toml_async
+from .stellar_toml import (
+    _is_valid_domain,
+    fetch_stellar_toml,
+    fetch_stellar_toml_async,
+)
 
 SEPARATOR = "*"
 FEDERATION_SERVER_KEY = "FEDERATION_SERVER"
@@ -267,7 +271,7 @@ def _handle_raw_response(
 
 def _split_stellar_address(address: str) -> dict[str, str]:
     parts = address.split(SEPARATOR)
-    if len(parts) != 2:
+    if len(parts) != 2 or not _is_valid_domain(parts[1]):
         raise InvalidFederationAddress(
             "Address should be a valid address, such as `bob*stellar.org`"
         )

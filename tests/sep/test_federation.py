@@ -116,6 +116,13 @@ class TestFederation:
                 federation_api.resolve_stellar_address(stellar_address, use_http=True)
             )
 
+    @pytest.mark.parametrize("domain", ["", "example.com@127.0.0.1/path?x="])
+    async def test_resolve_by_stellar_address_invalid_domain_raises(
+        self, federation_api, domain
+    ):
+        with pytest.raises(InvalidFederationAddress):
+            await resolve(federation_api.resolve_stellar_address(f"bob*{domain}"))
+
     async def test_http_federation_server_raises_without_use_http(self, federation_api):
         client = federation_api.make_spy_client()
         response = Response(
