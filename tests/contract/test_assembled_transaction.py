@@ -842,7 +842,7 @@ def assemble(request):
     def _assemble(server):
         source = Keypair.random()
         if request.param is AssembledTransactionAsync:
-            server = _AsyncServer(server)
+            server = cast(Any, _AsyncServer(server))
         return request.param(
             _restore_builder(source), server, source, scval.from_uint32
         )
