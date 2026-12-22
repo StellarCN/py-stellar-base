@@ -5,6 +5,18 @@ class StellarTomlNotFoundError(SdkError):
     """If the SEP 0010 toml file not found, the exception will be thrown."""
 
 
+class BadStellarTomlResponseError(BaseRequestError):
+    """If the server answers a stellar.toml request with an HTTP error other than 404, the exception will be thrown.
+
+    :param response: client response
+    """
+
+    def __init__(self, response) -> None:
+        super().__init__(response)
+        self.message: str = response.text
+        self.status: int = response.status_code
+
+
 class InvalidFederationAddress(SdkError):
     """If the federation address is invalid, the exception will be thrown."""
 
