@@ -26,13 +26,13 @@ from ..soroban_rpc import (
     GetTransactionStatus,
     RestorePreamble,
     SendTransactionResponse,
-    SendTransactionStatus,
     SimulateHostFunctionResult,
     SimulateTransactionResponse,
 )
 from ..transaction_builder import TransactionBuilder
 from ..transaction_envelope import TransactionEnvelope
 from ..xdr import TransactionMeta
+from .assembled_transaction import _ACCEPTED_STATUSES
 from .exceptions import *
 
 T = TypeVar("T")
@@ -152,6 +152,8 @@ class AssembledTransactionAsync(Generic[T]):
                 f"Transaction simulation failed: {self.simulation.error}", self
             )
         self.built_transaction = _assemble_transaction(built_tx, self.simulation)
+        self.send_transaction_response = None
+        self.get_transaction_response = None
         self._needs_preparation = False
         self._preparation_reason = None
         return self
@@ -208,6 +210,10 @@ class AssembledTransactionAsync(Generic[T]):
                 raise RestorationFailureError(
                     "Failed to restore contract data.", self
                 ) from e
+            # The restore used the sequence number of the built transaction.
+            self.built_transaction.transaction.sequence = (
+                self.transaction_builder.source_account.sequence + 1
+            )
             return await self.prepare(restore)
 
         if self.simulation.error is not None:
@@ -472,7 +478,7 @@ class AssembledTransactionAsync(Generic[T]):
         It will send the transaction to the network and wait for the result.
 
         :return: The value returned by the invoked function, parsed if parse_result_xdr_fn was set, otherwise raw XDR
-        :raises: :exc:`SendTransactionFailedError <stellar_sdk.contract.exceptions.SendTransactionFailedError>`: If sending the transaction fails
+        :raises: :exc:`SendTransactionFailedError <stellar_sdk.contract.exceptions.SendTransactionFailedError>`: If sending the transaction fails, you can re-call this method to send it again, for example after ``TRY_AGAIN_LATER``
         :raises: :exc:`TransactionStillPendingError <stellar_sdk.contract.exceptions.TransactionStillPendingError>`: If the transaction is still pending after the timeout, you can re-call this method to wait longer
         :raises: :exc:`TransactionFailedError <stellar_sdk.contract.exceptions.TransactionFailedError>`: If the transaction fails
         """
@@ -502,11 +508,14 @@ class AssembledTransactionAsync(Generic[T]):
         if not self.built_transaction:
             raise NotYetSimulatedError("Transaction has not yet been simulated.", self)
 
-        if not self.send_transaction_response:
+        if (
+            not self.send_transaction_response
+            or self.send_transaction_response.status not in _ACCEPTED_STATUSES
+        ):
             self.send_transaction_response = await self.server.send_transaction(
                 self.built_transaction
             )
-            if self.send_transaction_response.status != SendTransactionStatus.PENDING:
+            if self.send_transaction_response.status not in _ACCEPTED_STATUSES:
                 raise SendTransactionFailedError(
                     f"Sending the transaction to the network failed!\n{self.send_transaction_response.model_dump_json()}",
                     self,
