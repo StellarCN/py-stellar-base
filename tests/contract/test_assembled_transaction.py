@@ -29,8 +29,15 @@ from stellar_sdk.contract import (
 from stellar_sdk.contract.exceptions import (
     NeedsMoreSignaturesError,
     NeedsPreparationError,
+    SendTransactionFailedError,
 )
 from stellar_sdk.operation import InvokeHostFunction
+from stellar_sdk.soroban_rpc import (
+    GetTransactionStatus,
+    SendTransactionResponse,
+    SendTransactionStatus,
+)
+from tests.helpers import resolve
 
 _MUXED_ACCOUNT_ID = (
     "MAQAA5L65LSYH7CQ3VTJ7F3HHLGCL3DSLAR2Y47263D56MNNGHSQSAAAAAAAAAAE2LP26"
@@ -762,3 +769,123 @@ async def test_async_authorize_leaves_every_entry_untouched_when_one_is_rejected
         await assembled.authorize(top)
 
     assert _invoke_op(assembled).auth == before
+
+
+class _LedgerServer(_FakeSorobanServer):
+    """Accepts a transaction only with the account's next sequence number, and
+    returns that number as the result of the invocation."""
+
+    def __init__(self, restore_preambles=None, send_statuses=()) -> None:
+        super().__init__(restore_preambles)
+        self.send_statuses = list(send_statuses)
+        self.sequence = 40
+        self.sent: list[int] = []
+        self.results: dict[str, int] = {}
+
+    def load_account(self, account_id) -> SimpleNamespace:
+        return SimpleNamespace(sequence=self.sequence)
+
+    def send_transaction(self, envelope) -> SendTransactionResponse:
+        sequence = envelope.transaction.sequence
+        self.sent.append(sequence)
+        status = self.send_statuses.pop(0) if self.send_statuses else "PENDING"
+        if sequence != self.sequence + 1:
+            status = "ERROR"
+        if status in ("PENDING", "DUPLICATE"):
+            self.sequence = sequence
+            self.results[envelope.hash_hex()] = sequence
+        return SendTransactionResponse(
+            status=SendTransactionStatus(status),
+            hash=envelope.hash_hex(),
+            latestLedger=101,
+            latestLedgerCloseTime=1,
+        )
+
+    def get_transaction(self, transaction_hash) -> SimpleNamespace:
+        meta = stellar_xdr.TransactionMeta.V3(
+            stellar_xdr.TransactionMetaV3(
+                ext=stellar_xdr.ExtensionPoint.V0(),
+                tx_changes_before=[],
+                operations=[],
+                tx_changes_after=[],
+                soroban_meta=stellar_xdr.SorobanTransactionMeta(
+                    ext=stellar_xdr.SorobanTransactionMetaExt.V0(),
+                    events=[],
+                    return_value=scval.to_uint32(self.results[transaction_hash]),
+                    diagnostic_events=[],
+                ),
+            )
+        )
+        return SimpleNamespace(
+            status=GetTransactionStatus.SUCCESS, result_meta_xdr=meta.to_xdr_base64()
+        )
+
+
+class _AsyncServer:
+    """Exposes the methods of a sync fake server as coroutines."""
+
+    def __init__(self, server) -> None:
+        self._server = server
+
+    def __getattr__(self, name):
+        method = getattr(self._server, name)
+
+        async def call(*args, **kwargs):
+            return method(*args, **kwargs)
+
+        return call
+
+
+@pytest.fixture(params=[AssembledTransaction, AssembledTransactionAsync])
+def assemble(request):
+    def _assemble(server):
+        source = Keypair.random()
+        if request.param is AssembledTransactionAsync:
+            server = _AsyncServer(server)
+        return request.param(
+            _restore_builder(source), server, source, scval.from_uint32
+        )
+
+    return _assemble
+
+
+async def test_submit_resends_after_try_again_later(assemble):
+    server = _LedgerServer(send_statuses=["TRY_AGAIN_LATER"])
+    assembled = assemble(server)
+    await resolve(assembled.simulate())
+    assembled.sign(force=True)
+
+    with pytest.raises(SendTransactionFailedError, match="TRY_AGAIN_LATER"):
+        await resolve(assembled.submit())
+    assert await resolve(assembled.submit()) == 41
+    assert server.sent == [41, 41]
+
+
+async def test_submit_polls_a_duplicate_transaction(assemble):
+    server = _LedgerServer(send_statuses=["DUPLICATE"])
+    assembled = assemble(server)
+    await resolve(assembled.simulate())
+    assembled.sign(force=True)
+
+    assert await resolve(assembled.submit()) == 41
+
+
+async def test_submit_does_not_resend_an_accepted_transaction(assemble):
+    server = _LedgerServer()
+    assembled = assemble(server)
+    await resolve(assembled.simulate())
+    assembled.sign(force=True)
+
+    assert await resolve(assembled.submit()) == 41
+    assert await resolve(assembled.submit()) == 41
+    assert server.sent == [41]
+
+
+async def test_submit_sends_a_transaction_simulated_after_a_submit(assemble):
+    server = _LedgerServer()
+    assembled = assemble(server)
+    for sequence in (41, 42):
+        await resolve(assembled.simulate())
+        assembled.sign(force=True)
+        assert await resolve(assembled.submit()) == sequence
+    assert server.sent == [41, 42]
