@@ -22,6 +22,7 @@ NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
 
 INVALID_DOMAINS = [
     "",
+    "/",
     "example.com/path",
     "example.com?x=",
     "example.com#",
@@ -52,6 +53,13 @@ class TestStellarToml:
             TOML_CONTENT
         )
         toml = await resolve(fetch_toml(_local_domain(httpserver), use_http=True))
+        assert toml.get("FEDERATION_SERVER") == "https://federation.example.com"
+
+    async def test_get_with_trailing_slash(self, fetch_toml, httpserver):
+        httpserver.expect_request("/.well-known/stellar.toml").respond_with_data(
+            TOML_CONTENT
+        )
+        toml = await resolve(fetch_toml(_local_domain(httpserver) + "/", use_http=True))
         assert toml.get("FEDERATION_SERVER") == "https://federation.example.com"
 
     async def test_get_not_found(self, fetch_toml, httpserver):
@@ -91,6 +99,12 @@ class TestStellarToml:
     def test_build_request_url_keeps_valid_domain(self, domain):
         assert (
             _build_request_url(domain) == f"https://{domain}/.well-known/stellar.toml"
+        )
+
+    @pytest.mark.parametrize("domain", ["example.com/", "example.com//"])
+    def test_build_request_url_ignores_trailing_slash(self, domain):
+        assert (
+            _build_request_url(domain) == "https://example.com/.well-known/stellar.toml"
         )
 
     def test_build_request_url(self):
