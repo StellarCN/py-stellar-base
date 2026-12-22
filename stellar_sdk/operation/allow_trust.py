@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from .. import xdr as stellar_xdr
 from ..asset import Asset
+from ..exceptions import AssetCodeInvalidError
 from ..keypair import Keypair
 from ..muxed_account import MuxedAccount
 from ..strkey import StrKey
@@ -130,6 +131,13 @@ class AllowTrust(Operation):
             asset_code = (
                 xdr_object.body.allow_trust_op.asset.asset_code12.asset_code12.decode()
             )
+            # As in Asset.from_xdr_object: a shorter code would be written back
+            # as ALPHANUM4.
+            code = asset_code.rstrip("\x00")
+            if len(code) < 5:
+                raise AssetCodeInvalidError(
+                    f"ALPHANUM12 asset code {code!r} is shorter than 5 characters."
+                )
         else:
             raise NotImplementedError(
                 f"Operation of asset_type={asset_type} is not implemented."
