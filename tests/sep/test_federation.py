@@ -103,11 +103,12 @@ class TestFederation:
             memo="Nice to meet you :-)",
         )
 
+    @pytest.mark.parametrize("toml", ["", "FEDERATION_SERVER = 123"])
     async def test_resolve_by_stellar_address_federation_not_found(
-        self, federation_api, httpserver
+        self, federation_api, httpserver, toml
     ):
         stellar_address = f"hello*{_local_domain(httpserver)}"
-        _expect_toml(httpserver, body="")
+        _expect_toml(httpserver, body=toml)
         with pytest.raises(
             FederationServerNotFoundError,
             match=rf"Unable to find federation server at {re.escape(_local_domain(httpserver))}\.",

@@ -231,7 +231,7 @@ def _get_federation_url(
     toml: MutableMapping[str, Any], domain: str, use_http: bool
 ) -> str:
     federation_url = toml.get(FEDERATION_SERVER_KEY)
-    if federation_url is None:
+    if not isinstance(federation_url, str):
         raise FederationServerNotFoundError(
             f"Unable to find federation server at {domain}."
         )
