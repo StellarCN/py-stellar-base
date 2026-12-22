@@ -392,18 +392,19 @@ def verify_challenge_transaction_signers(
             client_signing_key = operation.source
             break
 
-    # Ensure the server is not included
+    # Deduplicate the client signers and ensure the server is not included
     # anywhere we check or output the list of signers.
-    client_signers = []
+    client_signers: list[Ed25519PublicKeySigner] = []
     for signer in signers:
         # Ignore the server signer if it is in the signers list. It's
         # important when verifying signers of a challenge transaction that we
         # only verify and return client signers. If an account has the server
         # as a signer the server should not play a part in the authentication
         # of the client.
-        if signer == server_keypair.public_key:
+        if signer.account_id == server_keypair.public_key:
             continue
-        client_signers.append(signer)
+        if not _signer_in_signers(signer, client_signers):
+            client_signers.append(signer)
 
     # Verify all the transaction's signers (server and client) in one
     # hit. We do this in one hit here even though the server signature was
@@ -411,7 +412,9 @@ def verify_challenge_transaction_signers(
     # are consumed only once on the transaction.
     additional_signers = [Ed25519PublicKeySigner(server_keypair.public_key)]
     if client_signing_key:
-        additional_signers.append(Ed25519PublicKeySigner(client_signing_key.account_id))
+        client_domain_signer = Ed25519PublicKeySigner(client_signing_key.account_id)
+        if not _signer_in_signers(client_domain_signer, client_signers):
+            additional_signers.append(client_domain_signer)
     all_signers = client_signers + additional_signers
     all_signers_found = _verify_transaction_signatures(te, all_signers)
 
@@ -424,9 +427,6 @@ def verify_challenge_transaction_signers(
             continue
         if client_signing_key and signer.account_id == client_signing_key.account_id:
             client_signing_key_found = True
-            continue
-        # Deduplicate the client signers
-        if _signer_in_signers(signer, signers_found):
             continue
         signers_found.append(signer)
 
