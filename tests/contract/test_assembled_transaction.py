@@ -30,6 +30,7 @@ from stellar_sdk.contract.exceptions import (
     NeedsMoreSignaturesError,
     NeedsPreparationError,
     SendTransactionFailedError,
+    TransactionStillPendingError,
 )
 from stellar_sdk.operation import InvokeHostFunction
 from stellar_sdk.soroban_rpc import (
@@ -877,6 +878,25 @@ async def test_submit_does_not_resend_an_accepted_transaction(assemble):
     assembled.sign(force=True)
 
     assert await resolve(assembled.submit()) == 41
+    assert await resolve(assembled.submit()) == 41
+    assert server.sent == [41]
+
+
+@pytest.mark.parametrize("status", ["PENDING", "DUPLICATE"])
+async def test_submit_does_not_resend_a_pending_transaction(assemble, status):
+    server = _LedgerServer(send_statuses=[status])
+    assembled = assemble(server)
+    assembled.submit_timeout = 0
+    await resolve(assembled.simulate())
+    assembled.sign(force=True)
+
+    get_transaction = server.get_transaction
+    server.get_transaction = lambda _: SimpleNamespace(  # type: ignore[assignment, return-value]
+        status=GetTransactionStatus.NOT_FOUND
+    )
+    with pytest.raises(TransactionStillPendingError):
+        await resolve(assembled.submit())
+    server.get_transaction = get_transaction  # type: ignore[method-assign]
     assert await resolve(assembled.submit()) == 41
     assert server.sent == [41]
 
