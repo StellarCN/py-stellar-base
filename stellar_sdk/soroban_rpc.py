@@ -65,7 +65,8 @@ class EventInfo(BaseModel):
     ledger_close_at: datetime = Field(alias="ledgerClosedAt")
     contract_id: str = Field(alias="contractId")
     id: str = Field(alias="id")
-    topic: list[str] = Field(alias="topic")
+    # Left out by the server when the event has no topics.
+    topic: list[str] = Field(alias="topic", default_factory=list)
     value: str = Field(alias="value")
     operation_index: int = Field(alias="operationIndex")
     transaction_index: int = Field(alias="transactionIndex")

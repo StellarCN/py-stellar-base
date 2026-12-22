@@ -475,6 +475,18 @@ class TestSorobanServer:
                 ],
                 "value": "AAAACgAAAAAAAAAAAAAAAACYluQ=",
             },
+            {
+                # An event without topics, whose "topic" the server leaves out.
+                "type": "contract",
+                "ledger": 318987,
+                "ledgerClosedAt": "2025-07-07T04:50:24Z",
+                "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+                "id": "0001370038732849152-0000000001",
+                "operationIndex": 0,
+                "transactionIndex": 0,
+                "txHash": "bdfe344060decbfd77ce0022538633de63947d85774434be8573b14fc870ce21",
+                "value": "AAAAAQ==",
+            },
         ]
         result = {
             "events": events,
@@ -504,6 +516,7 @@ class TestSorobanServer:
             )
         ]
         events_response = GetEventsResponse.model_validate(result)
+        assert events_response.events[2].topic == []
         limit = 10
         rpc_mock.expect_response(data)
         assert (
