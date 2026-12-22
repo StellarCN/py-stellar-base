@@ -41,7 +41,7 @@ Release History
 - `ClaimPredicate.from_xdr_object` raises `ValueError` for a NOT predicate without the predicate it negates, and for an AND or OR predicate without exactly two predicates, which the network rejects. It used to raise `AssertionError` and `IndexError`.
 - `Server.data()` and `ServerAsync.data()` keep the path of a Horizon URL such as `https://example.org/horizon`, as the other endpoints do, instead of requesting the data from the root of the host.
 - A stream that fails before its first message raises `StreamClientError`, whose `current_cursor` is the cursor it started from or `None`, instead of `KeyError: 'cursor'`.
-- Horizon errors whose `extras` is `null`, or whose body is JSON but not an object, no longer raise `AttributeError`.
+- Horizon errors whose `extras` is `null` no longer raise `AttributeError`.
 - Equal `Price` objects, such as `Price(1, 2)` and `Price(2, 4)`, have equal hashes, so they work as dict keys and in sets.
 - `SorobanServer.get_events` reads an event without topics, whose `topic` stellar-rpc leaves out, as `topic == []`. It used to fail with a validation error for the whole page.
 - `Asset.from_xdr_object` and `AllowTrust.from_xdr_object` raise `AssetCodeInvalidError` for an ALPHANUM12 asset code shorter than 5 characters, which the network rejects, instead of reading it as an ALPHANUM4 code. Encoding such a transaction again used to change it.
@@ -62,7 +62,7 @@ Release History
 - `TransactionBuilder.build_fee_bump_transaction` raises `ValueError` for an inner transaction without operations. It raised `ZeroDivisionError`.
 - `scval.to_native`, `from_vec`, `from_map` and the helpers built on them raise `ValueError` for an `SCV_VEC` or `SCV_MAP` without a body. They raised `AssertionError`.
 - `fetch_stellar_toml` and the federation lookups decode a response without a charset as UTF-8. A stellar.toml served as `text/plain`, as SEP-1 recommends, was decoded as ISO-8859-1, which garbled non-ASCII text.
-- `fetch_stellar_toml` and the federation lookups that use it raise `BadRequestError` or `BadResponseError` when the server answers with an HTTP error other than 404. They used to read the error page as the domain's stellar.toml.
+- `fetch_stellar_toml` and the federation lookups that use it raise the new `BadStellarTomlResponseError` when the server answers with an HTTP error other than 404. They used to read the error page as the domain's stellar.toml.
 - The federation lookups raise `BadFederationResponseError` for an answer that isn't a JSON object. They raised `AttributeError` or `JSONDecodeError`.
 - The federation lookups raise `FederationServerNotFoundError` when a stellar.toml names a `FEDERATION_SERVER` that isn't `https://`, unless `use_http=True`. They used to query it over plain HTTP. A `federation_url` passed by the caller is used as it is.
 - `fetch_stellar_toml` raises `ValueError` for a domain that isn't a host with an optional port, and `resolve_stellar_address` raises `InvalidFederationAddress` for an address with such a domain. A domain such as `example.com@127.0.0.1/path?` used to change the host and the path of the request. Reported by mamba666uyee (Nuryudi).
