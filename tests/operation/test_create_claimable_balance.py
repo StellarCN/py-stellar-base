@@ -9,6 +9,9 @@ from stellar_sdk import (
     Operation,
 )
 from stellar_sdk.xdr.claim_predicate import ClaimPredicate as XdrClaimPredicate
+from stellar_sdk.xdr.claim_predicate_type import (
+    ClaimPredicateType as XdrClaimPredicateType,
+)
 from tests.operation.helpers import (
     asset1,
     check_source,
@@ -199,6 +202,32 @@ class TestClaimPredicate:
         assert xdr == self.to_xdr(predicate)
         xdr_object = XdrClaimPredicate.from_xdr(xdr)
         assert predicate == ClaimPredicate.from_xdr_object(xdr_object)
+
+    def test_from_xdr_object_not_without_predicate_raise(self):
+        # XDR allows it, and the network rejects it as malformed.
+        with pytest.raises(ValueError, match="NOT needs the predicate it negates"):
+            ClaimPredicate.from_xdr_object(
+                XdrClaimPredicate(XdrClaimPredicateType.CLAIM_PREDICATE_NOT)
+            )
+
+    @pytest.mark.parametrize("arm", ["and", "or"])
+    @pytest.mark.parametrize("count", [0, 1])
+    def test_from_xdr_object_and_or_without_two_predicates_raise(self, arm, count):
+        unconditional = XdrClaimPredicate(
+            XdrClaimPredicateType.CLAIM_PREDICATE_UNCONDITIONAL
+        )
+        if arm == "and":
+            xdr_object = XdrClaimPredicate(
+                XdrClaimPredicateType.CLAIM_PREDICATE_AND,
+                and_predicates=[unconditional] * count,
+            )
+        else:
+            xdr_object = XdrClaimPredicate(
+                XdrClaimPredicateType.CLAIM_PREDICATE_OR,
+                or_predicates=[unconditional] * count,
+            )
+        with pytest.raises(ValueError, match=f"needs 2 predicates, not {count}"):
+            ClaimPredicate.from_xdr_object(xdr_object)
 
 
 class TestClaimant:
