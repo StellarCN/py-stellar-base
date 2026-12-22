@@ -2,7 +2,10 @@ import pytest
 from pytest_httpserver import HTTPServer
 
 from stellar_sdk.exceptions import ContentSizeLimitExceededError
-from stellar_sdk.sep.exceptions import StellarTomlNotFoundError
+from stellar_sdk.sep.exceptions import (
+    BadStellarTomlResponseError,
+    StellarTomlNotFoundError,
+)
 from stellar_sdk.sep.stellar_toml import (
     STELLAR_TOML_MAX_SIZE,
     _build_request_url,
@@ -57,6 +60,17 @@ class TestStellarToml:
         )
         with pytest.raises(StellarTomlNotFoundError):
             await resolve(fetch_toml(_local_domain(httpserver), use_http=True))
+
+    @pytest.mark.parametrize("status", [403, 500])
+    @pytest.mark.parametrize("body", [TOML_CONTENT, "null", '{"extras":"retry"}'])
+    async def test_http_error_raises(self, fetch_toml, httpserver, status, body):
+        httpserver.expect_request("/.well-known/stellar.toml").respond_with_data(
+            body, status=status
+        )
+        with pytest.raises(BadStellarTomlResponseError) as raised:
+            await resolve(fetch_toml(_local_domain(httpserver), use_http=True))
+        assert raised.value.status == status
+        assert raised.value.message == body
 
     async def test_content_size_limit_exceeded(self, fetch_toml, httpserver):
         large_content = "a" * (STELLAR_TOML_MAX_SIZE + 1)

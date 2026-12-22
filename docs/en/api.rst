@@ -966,6 +966,7 @@ SEP 0035: Operation IDs
 Exceptions
 ----------
 .. autoclass:: stellar_sdk.sep.exceptions.StellarTomlNotFoundError
+.. autoclass:: stellar_sdk.sep.exceptions.BadStellarTomlResponseError
 .. autoclass:: stellar_sdk.sep.exceptions.InvalidFederationAddress
 .. autoclass:: stellar_sdk.sep.exceptions.FederationServerNotFoundError
 .. autoclass:: stellar_sdk.sep.exceptions.BadFederationResponseError

@@ -103,6 +103,8 @@ def resolve_stellar_address(
     :return: Federation record.
     :raises: :exc:`FederationServerNotFoundError <stellar_sdk.sep.exceptions.FederationServerNotFoundError>`:
         if the domain's stellar.toml doesn't name a federation server, or names one that isn't allowed.
+    :raises: :exc:`BadStellarTomlResponseError <stellar_sdk.sep.exceptions.BadStellarTomlResponseError>`:
+        if the domain answers the stellar.toml request with an HTTP error other than 404.
     """
     if not client:
         client = RequestsClient()
@@ -137,6 +139,8 @@ async def resolve_stellar_address_async(
     :return: Federation record.
     :raises: :exc:`FederationServerNotFoundError <stellar_sdk.sep.exceptions.FederationServerNotFoundError>`:
         if the domain's stellar.toml doesn't name a federation server, or names one that isn't allowed.
+    :raises: :exc:`BadStellarTomlResponseError <stellar_sdk.sep.exceptions.BadStellarTomlResponseError>`:
+        if the domain answers the stellar.toml request with an HTTP error other than 404.
     """
     if not client:
         client = AiohttpClient()
@@ -172,6 +176,8 @@ def resolve_account_id(
     :return: Federation record.
     :raises: :exc:`FederationServerNotFoundError <stellar_sdk.sep.exceptions.FederationServerNotFoundError>`:
         if the domain's stellar.toml doesn't name a federation server, or names one that isn't allowed.
+    :raises: :exc:`BadStellarTomlResponseError <stellar_sdk.sep.exceptions.BadStellarTomlResponseError>`:
+        if the domain answers the stellar.toml request with an HTTP error other than 404.
     """
     if domain is None and federation_url is None:
         raise ValueError("You should provide either `domain` or `federation_url`.")
@@ -209,6 +215,8 @@ async def resolve_account_id_async(
     :return: Federation record.
     :raises: :exc:`FederationServerNotFoundError <stellar_sdk.sep.exceptions.FederationServerNotFoundError>`:
         if the domain's stellar.toml doesn't name a federation server, or names one that isn't allowed.
+    :raises: :exc:`BadStellarTomlResponseError <stellar_sdk.sep.exceptions.BadStellarTomlResponseError>`:
+        if the domain answers the stellar.toml request with an HTTP error other than 404.
     """
     if domain is None and federation_url is None:
         raise ValueError("You should provide either `domain` or `federation_url`.")
