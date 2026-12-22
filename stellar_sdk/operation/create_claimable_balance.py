@@ -268,18 +268,27 @@ class ClaimPredicate:
             return cls.predicate_before_relative_time(rel_before)
         elif claim_predicate_type == stellar_xdr.ClaimPredicateType.CLAIM_PREDICATE_NOT:
             not_predicate = xdr_object.not_predicate
-            assert not_predicate is not None
+            if not_predicate is None:
+                raise ValueError("CLAIM_PREDICATE_NOT needs the predicate it negates.")
             predicate = cls.from_xdr_object(not_predicate)
             return cls.predicate_not(predicate)
         elif claim_predicate_type == stellar_xdr.ClaimPredicateType.CLAIM_PREDICATE_AND:
             and_predicates = xdr_object.and_predicates
             assert and_predicates is not None
+            if len(and_predicates) != 2:
+                raise ValueError(
+                    f"{claim_predicate_type.name} needs 2 predicates, not {len(and_predicates)}."
+                )
             left = cls.from_xdr_object(and_predicates[0])
             right = cls.from_xdr_object(and_predicates[1])
             return cls.predicate_and(left, right)
         elif claim_predicate_type == stellar_xdr.ClaimPredicateType.CLAIM_PREDICATE_OR:
             or_predicates = xdr_object.or_predicates
             assert or_predicates is not None
+            if len(or_predicates) != 2:
+                raise ValueError(
+                    f"{claim_predicate_type.name} needs 2 predicates, not {len(or_predicates)}."
+                )
             left = cls.from_xdr_object(or_predicates[0])
             right = cls.from_xdr_object(or_predicates[1])
             return cls.predicate_or(left, right)
