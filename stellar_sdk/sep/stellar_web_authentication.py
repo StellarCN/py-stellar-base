@@ -401,7 +401,7 @@ def verify_challenge_transaction_signers(
         # only verify and return client signers. If an account has the server
         # as a signer the server should not play a part in the authentication
         # of the client.
-        if signer == server_keypair.public_key:
+        if signer.account_id == server_keypair.public_key:
             continue
         client_signers.append(signer)
 

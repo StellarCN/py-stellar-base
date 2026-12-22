@@ -312,6 +312,44 @@ class TestVerifySignersAndThreshold:
                 signers,
             )
 
+    @pytest.mark.parametrize("duplicated", [False, True])
+    def test_verify_challenge_transaction_signers_ignores_server_signer(
+        self, frozen_web_auth, duplicated
+    ):
+        server_kp = deterministic_keypair("server")
+        client_kp = deterministic_keypair("client-a")
+        network_passphrase = Network.PUBLIC_NETWORK_PASSPHRASE
+        challenge = build_challenge_transaction(
+            server_secret=server_kp.secret,
+            client_account_id=client_kp.public_key,
+            home_domain="example.com",
+            web_auth_domain="auth.example.com",
+            network_passphrase=network_passphrase,
+        )
+        transaction = TransactionEnvelope.from_xdr(challenge, network_passphrase)
+        transaction.sign(client_kp)
+        if duplicated:
+            transaction.signatures.append(transaction.signatures[0])
+        client_signer = Ed25519PublicKeySigner(client_kp.public_key, 1)
+
+        def verify():
+            return verify_challenge_transaction_signers(
+                transaction.to_xdr(),
+                server_kp.public_key,
+                "example.com",
+                "auth.example.com",
+                network_passphrase,
+                [client_signer, Ed25519PublicKeySigner(server_kp.public_key, 1)],
+            )
+
+        if duplicated:
+            with pytest.raises(
+                InvalidSep10ChallengeError, match="unrecognized signatures"
+            ):
+                verify()
+        else:
+            assert verify() == [client_signer]
+
     def test_verify_challenge_transaction_signers_accepts_client_domain_operation(
         self, frozen_web_auth
     ):
