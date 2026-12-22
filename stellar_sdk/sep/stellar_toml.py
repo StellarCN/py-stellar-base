@@ -18,6 +18,7 @@ from ..client.base_async_client import BaseAsyncClient
 from ..client.base_sync_client import BaseSyncClient
 from ..client.requests_client import RequestsClient
 from ..client.response import Response
+from ..exceptions import raise_request_exception
 from .exceptions import StellarTomlNotFoundError
 
 __all__ = ["fetch_stellar_toml", "fetch_stellar_toml_async"]
@@ -46,6 +47,8 @@ def fetch_stellar_toml(
     :raises: :exc:`ValueError`: if ``domain`` contains anything but a host and a port, such as a path.
     :raises: :exc:`StellarTomlNotFoundError <stellar_sdk.sep.exceptions.StellarTomlNotFoundError>`:
         if the Stellar toml file could not be found.
+    :raises: :exc:`BaseRequestError <stellar_sdk.exceptions.BaseRequestError>`:
+        if the request fails, or the server answers with any other HTTP error.
     :raises: :exc:`ContentSizeLimitExceededError <stellar_sdk.exceptions.ContentSizeLimitExceededError>`:
         if the response size exceeds the maximum allowed size.
     """
@@ -75,6 +78,8 @@ async def fetch_stellar_toml_async(
     :raises: :exc:`ValueError`: if ``domain`` contains anything but a host and a port, such as a path.
     :raises: :exc:`StellarTomlNotFoundError <stellar_sdk.sep.exceptions.StellarTomlNotFoundError>`:
         if the Stellar toml file could not be found.
+    :raises: :exc:`BaseRequestError <stellar_sdk.exceptions.BaseRequestError>`:
+        if the request fails, or the server answers with any other HTTP error.
     :raises: :exc:`ContentSizeLimitExceededError <stellar_sdk.exceptions.ContentSizeLimitExceededError>`:
         if the response size exceeds the maximum allowed size.
     """
@@ -89,6 +94,7 @@ async def fetch_stellar_toml_async(
 def _handle_raw_response(raw_resp: Response) -> MutableMapping[str, Any]:
     if raw_resp.status_code == 404:
         raise StellarTomlNotFoundError
+    raise_request_exception(raw_resp)
     resp = raw_resp.text
     return toml_loads(resp)
 
