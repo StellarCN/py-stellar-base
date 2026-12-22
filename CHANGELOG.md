@@ -56,7 +56,7 @@ Release History
 - `Keypair.from_mnemonic_phrase` and `Keypair.from_shamir_mnemonic_phrases` raise `ValueError` for an `index` outside `0` to `2**31 - 1`. A negative index used to derive a key from a non-hardened path, e.g. `-1` gave the key at `m/44'/148'/2147483647`.
 - The SEP-29 memo check of `submit_transaction` skips muxed (`M...`) destinations, as SEP-29 says. It checked their base account and refused the payment.
 - `read_challenge_transaction` raises `InvalidSep10ChallengeError` for a challenge that isn't valid base64 XDR, and for a nonce that isn't base64. It raised `XdrDecodeError` and `binascii.Error`.
-- `verify_challenge_transaction_signers` rejects a challenge that carries the server's signature twice when the server's key is also a signer of the client account. The extra signature was accepted, but it never counted towards the client's signers or weight.
+- `verify_challenge_transaction_signers` rejects a challenge that carries a signature twice when its key is listed twice among the signers, or is also the server's or the client domain's key. The extra signature was accepted, but it never counted towards the client's signers or weight.
 - `ServerAsync.offers().stream()` streams offers, as `Server.offers().stream()` does. It raised `NotImplementedError`.
 - `RequestsClient` sends stream requests through its `stream_session`, so the session's headers, proxies and adapters apply to them. It used a new default session.
 - `HashMemo` and `ReturnHashMemo` raise `MemoInvalidException` for a string that isn't hex, as documented. It raised a plain `ValueError`.
