@@ -237,6 +237,12 @@ class Asset:
             code = xdr_object.alpha_num12.asset_code.asset_code12.decode().rstrip(
                 "\x00"
             )
+            # The network takes 5 to 12 characters in an ALPHANUM12 code. A shorter one
+            # would be written back as ALPHANUM4, which is another asset.
+            if len(code) < 5:
+                raise AssetCodeInvalidError(
+                    f"ALPHANUM12 asset code {code!r} is shorter than 5 characters."
+                )
         else:
             raise ValueError(f"Invalid asset type: {xdr_object.type}")
         return cls(code, issuer)
