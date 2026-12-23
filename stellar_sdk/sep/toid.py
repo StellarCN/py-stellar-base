@@ -78,8 +78,14 @@ class TOID:
         This allows queries to easily advance a cursor to the next operation.
 
         :return: The current TOID instance.
+        :raises ValueError: If rolling over would exceed the maximum ledger sequence.
+            The TOID is left unchanged.
         """
         if self.operation_order == 2**12 - 1:
+            if self.ledger_sequence == 2**31 - 1:
+                raise ValueError(
+                    "Invalid `ledger_sequence`, it must be between 0 and 2147483647."
+                )
             self.operation_order = 0
             self.transaction_order = 0
             self.ledger_sequence += 1

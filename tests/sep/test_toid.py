@@ -117,3 +117,20 @@ class TestTOID:
         toid.increment_operation_order()
         assert toid.to_int64() == end_of_ledger + 1
         assert toid.to_int64() <= TOID(8, 1, 1).to_int64()
+
+    @pytest.mark.parametrize("transaction_order", [0, 5, 2**20 - 1])
+    def test_increment_operation_order_last_ledger_raises(self, transaction_order):
+        toid = TOID(2**31 - 1, transaction_order, 2**12 - 1)
+        before = toid.to_int64()
+        with pytest.raises(ValueError, match="Invalid `ledger_sequence`"):
+            toid.increment_operation_order()
+        assert toid.ledger_sequence == 2**31 - 1
+        assert toid.transaction_order == transaction_order
+        assert toid.operation_order == 2**12 - 1
+        assert toid.to_int64() == before
+
+    def test_increment_operation_order_penultimate_ledger(self):
+        toid = TOID.after_ledger(2**31 - 2)
+        toid.increment_operation_order()
+        assert toid == TOID(2**31 - 1, 0, 0)
+        assert TOID.from_int64(toid.to_int64()) == toid
