@@ -31,6 +31,7 @@ Release History
 - Rename `GetEventsResponse.latest_Ledger_close_time` to `latest_ledger_close_time`.
 
 #### Fixes
+- `scval.to_native` converts an `SCV_MAP` whose keys are vectors or maps, such as contract enums and structs: a vector key becomes a `tuple`, and a map key stays an `SCVal`. It used to raise `TypeError`. ([#1328](https://github.com/StellarCN/py-stellar-base/pull/1328))
 - Equal `Price` objects, such as `Price(1, 2)` and `Price(2, 4)`, have equal hashes, so they work as dict keys and in sets.
 - Liquidity pool and claimable balance IDs are stored in lower case, as XDR decodes them, so an ID given in upper case equals itself after an XDR round trip.
 - `Keypair.from_mnemonic_phrase` and `Keypair.from_shamir_mnemonic_phrases` raise `ValueError` for an `index` outside `0` to `2**31 - 1`. A negative index used to derive a key from a non-hardened path, e.g. `-1` gave the key at `m/44'/148'/2147483647`.
