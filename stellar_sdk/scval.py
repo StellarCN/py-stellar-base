@@ -75,7 +75,8 @@ def to_native(
       - SCV_I64, SCV_U64, SCV_I128, SCV_U128, SCV_I256, SCV_U256 -> `int`
       - SCV_TIMEPOINT, SCV_DURATION -> `int`
       - SCV_VEC -> `list` of any of the above (via recursion)
-      - SCV_MAP -> `dict` with keys and values of any of the above (via recursion)
+      - SCV_MAP -> `dict` with keys and values of any of the above (via recursion). A `list` or a `dict` can't
+        be a key, so in a key an SCV_VEC becomes a `tuple` and an SCV_MAP stays an :class:`stellar_xdr.SCVal`
       - SCV_BOOL -> `bool`
       - SCV_BYTES -> `bytes`
       - SCV_SYMBOL -> `str`
@@ -131,7 +132,7 @@ def to_native(
         if sc_val.map is None:
             raise ValueError("The SCV_MAP has no body.")
         return _dict_from_unique_keys(
-            (to_native(entry.key), to_native(entry.val)) for entry in sc_val.map
+            (_to_native_key(entry.key), to_native(entry.val)) for entry in sc_val.map
         )
     if sc_val.type == stellar_xdr.SCValType.SCV_ADDRESS:
         return from_address(sc_val)
@@ -827,6 +828,15 @@ def from_struct(
     """
     v = from_map(sc_val)
     return _dict_from_unique_keys((from_symbol(key), val) for key, val in v.items())
+
+
+def _to_native_key(sc_val: stellar_xdr.SCVal.Any) -> Any:
+    """Like :func:`to_native`, but the result is always hashable, as a dict key must be."""
+    if sc_val.type == stellar_xdr.SCValType.SCV_VEC and sc_val.vec is not None:
+        return tuple(_to_native_key(val) for val in sc_val.vec)
+    if sc_val.type == stellar_xdr.SCValType.SCV_MAP and sc_val.map is not None:
+        return sc_val
+    return to_native(sc_val)
 
 
 def _dict_from_unique_keys(items: Iterable[tuple[Any, Any]]) -> dict[Any, Any]:

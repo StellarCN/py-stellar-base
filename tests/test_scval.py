@@ -104,6 +104,10 @@ def _sc_map(*pairs):
         _sc_map((to_uint32(1), to_uint32(10)), (to_int64(1), to_uint32(20))),
         _sc_map((to_bool(True), to_uint32(10)), (to_uint32(1), to_uint32(20))),
         _sc_map(
+            (to_vec([to_uint32(1)]), to_uint32(10)),
+            (to_vec([to_int64(1)]), to_uint32(20)),
+        ),
+        _sc_map(
             (
                 to_symbol("outer"),
                 _sc_map((to_string("a"), to_void()), (to_symbol("a"), to_void())),
@@ -121,6 +125,34 @@ def test_sc_val_to_native_map_keys_collide_raises(sc_val):
 def test_sc_val_to_native_map_keeps_distinct_keys():
     sc_val = _sc_map((to_uint32(1), to_uint32(10)), (to_symbol("1"), to_uint32(20)))
     assert to_native(sc_val) == {1: 10, "1": 20}
+
+
+@pytest.mark.parametrize(
+    ("key", "native"),
+    [
+        (to_enum("Admin", None), ("Admin",)),
+        (
+            to_enum(
+                "Balance",
+                to_address("GAHJJJKMOKYE4RVPZEWZTKH5FVI4PA3VL7GK2LFNUBSGBV6OJP7TQSLX"),
+            ),
+            (
+                "Balance",
+                Address("GAHJJJKMOKYE4RVPZEWZTKH5FVI4PA3VL7GK2LFNUBSGBV6OJP7TQSLX"),
+            ),
+        ),
+        (to_vec([to_vec([to_uint32(1)]), to_void()]), ((1,), None)),
+        (to_struct({"id": to_uint32(7)}), to_struct({"id": to_uint32(7)})),
+        (
+            to_enum("Position", to_struct({"id": to_uint32(7)})),
+            ("Position", to_struct({"id": to_uint32(7)})),
+        ),
+    ],
+)
+def test_sc_val_to_native_vec_and_map_as_map_keys(key, native):
+    sc_val = to_map({key: to_vec([to_uint32(1)])})
+    assert to_native(sc_val) == {native: [1]}
+    assert to_native(sc_val.to_xdr_base64()) == {native: [1]}
 
 
 def test_from_map_duplicate_key_raises():
@@ -144,6 +176,8 @@ def test_vec_and_map_without_a_body_raise(sc_val, readers):
     for read in readers:
         with pytest.raises(ValueError, match=f"The {kind} has no body"):
             read(sc_val.to_xdr_base64())
+    with pytest.raises(ValueError, match=f"The {kind} has no body"):
+        to_native(_sc_map((sc_val, to_void())))
 
 
 def test_address():
